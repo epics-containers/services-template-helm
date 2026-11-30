@@ -24,6 +24,13 @@ git -c user.name=ci -c user.email=ci@example.com commit --quiet -m "rendered fro
 unset GITHUB_BASE_REF CI_MERGE_REQUEST_TARGET_BRANCH_NAME
 bash ci_verify.sh
 
+# a CI shard left with no services passes, and its summary names the shard
+CI_NODE_INDEX=99 CI_NODE_TOTAL=99 bash ci_verify.sh > shard.log 2>&1 || {
+    cat shard.log
+    exit 1
+}
+grep -q "scope: .*; shard 99/99: 0 of [0-9]* services" shard.log
+
 # a service whose templates link points at an empty folder must fail the
 # shared chart links check, before any of the slower checks run
 rm .helm-shared/templates/*

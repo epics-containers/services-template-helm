@@ -1,6 +1,22 @@
 variables:
   GIT_DEPTH: 0
 
+# Run a pipeline for a merge request, for a push to the default branch, and
+# for a manual run (Build > Pipelines > Run pipeline). A merge request
+# pipeline checks only what the branch changes relative to the MR's target
+# branch, so a branch stacked on another branch does not re-check everything
+# its base branch changed.
+# The catch: a push to a branch with no open merge request gets no pipeline.
+# Open a merge request (a draft is fine) to have its pushes checked, or run a
+# pipeline on the branch by hand, which checks every service. Tag pushes get
+# no pipeline either, nor do API calls, triggers or schedules on any branch
+# but the default.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
+
 stages:
   - verify
 
@@ -10,6 +26,9 @@ verify:
     - epics-containers
     - argus
   image: python:3.13
+  # split the services between 4 jobs that run at once; ci_verify.sh picks
+  # each job's share from CI_NODE_INDEX and CI_NODE_TOTAL, which this sets
+  parallel: 4
   variables:
     DOCKER_PROVIDER: kodman
   script:

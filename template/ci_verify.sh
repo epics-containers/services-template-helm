@@ -57,16 +57,17 @@ git submodule update --init
 # a manual, local run.
 #
 # With no arguments: a manually-run pipeline always checks every service, so
-# it can be used to sweep the whole repo on demand. On GitLab, a push to the
-# default branch checks only what that push changed, so a green run means
-# that push is good, not that every service still is -- this relies on
-# CI_DEFAULT_BRANCH, a GitLab-only predefined variable, so GitHub Actions
-# never takes this path (see the case statement below). A branch or merge
-# request/pull request checks what has changed since the default branch or
-# the MR/PR target. Anything else -- outside CI, a plain GitHub push (no
-# default-branch var to compare against), or a base commit that cannot be
-# fetched (a new branch, a force push) -- checks every service, since there
-# is nothing to safely diff against.
+# it can be used to sweep the whole repo on demand. A push to the default
+# branch checks only what that push changed, so a green run means that push
+# is good, not that every service still is. A GitLab merge request pipeline
+# (CI_PIPELINE_SOURCE=merge_request_event, which has no CI_COMMIT_BRANCH) or
+# a GitHub pull request from a fork checks what has changed since the MR/PR
+# target, so on GitLab a branch stacked on another branch checks only its own
+# changes. A GitHub push to any other branch checks what has changed since
+# the default branch. Outside CI, or when the base commit cannot be fetched
+# (a first or force push, or a schedule, API or trigger run on the default
+# branch, which has no previous commit), every service is checked, since
+# there is nothing to safely diff against.
 STEP="choose the services to check"
 if [[ $# -gt 0 ]]; then
     for svc in "$@"; do
@@ -81,17 +82,16 @@ if [[ $# -gt 0 ]]; then
 else
     # CI_MERGE_REQUEST_TARGET_BRANCH_NAME (GitLab MR target) and GITHUB_BASE_REF
     # (GitHub PR target) are each set only on their own platform, so this picks
-    # up whichever CI produced the run. CI_DEFAULT_BRANCH is GitLab-only and has
-    # no GitHub Actions equivalent, which is what makes the default-branch-push
-    # arm below GitLab-specific.
+    # up whichever CI produced the run. CI_DEFAULT_BRANCH and CI_COMMIT_BEFORE_SHA
+    # are GitLab predefined variables; the GitHub workflow sets them itself.
     target=${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${GITHUB_BASE_REF:-${CI_DEFAULT_BRANCH:-}}}
     branch=${CI_COMMIT_BRANCH:-${GITHUB_REF_NAME:-}}
     default=${CI_DEFAULT_BRANCH:-}
     case ${CI_PIPELINE_SOURCE:-}${GITHUB_EVENT_NAME:-}/$branch/$default/$target in
         web*|*workflow_dispatch*)  REF= ;;                       # manual full run: no base to diff from
-        */"$default"/"$default"/*) REF=$CI_COMMIT_BEFORE_SHA ;;  # GitLab default-branch push: diff from just before this push
+        */"$default"/"$default"/*) REF=$CI_COMMIT_BEFORE_SHA ;;  # default-branch push: diff from just before this push
         */*/*/?*)                  REF=$target ;;                # branch or MR/PR: diff from its target
-        *)                         REF= ;;                       # fallback (always taken by a GitHub push): nothing to compare against
+        *)                         REF= ;;                       # fallback: nothing to compare against
     esac
 
     if [[ -n "${REF}" ]] &&
@@ -123,6 +123,27 @@ else
         SCOPE="all services"
         SERVICES=$(ls "${ROOT}/services")
     fi
+fi
+
+# Split the chosen services across parallel CI jobs: GitLab's 'parallel:'
+# keyword sets CI_NODE_INDEX (1-based) and CI_NODE_TOTAL, and the GitHub
+# workflow's matrix sets the same two variables. Each job keeps every
+# CI_NODE_TOTAL-th existing service, starting at its own index, so the jobs
+# share the services between them and a job left with none passes. Unset (a
+# local run) or a total of 1 checks every chosen service, as before.
+if [[ ${CI_NODE_TOTAL:-1} -gt 1 ]]; then
+    shard=()
+    count=0
+    for svc in ${SERVICES}; do
+        [[ -d "${ROOT}/services/${svc}" ]] || continue
+        if (( count % CI_NODE_TOTAL == CI_NODE_INDEX - 1 )); then
+            shard+=("${svc}")
+        fi
+        count=$((count + 1))
+    done
+    SERVICES="${shard[*]}"
+    SCOPE="${SCOPE}; shard ${CI_NODE_INDEX}/${CI_NODE_TOTAL}: ${#shard[@]} of ${count} services"
+    echo "Shard ${CI_NODE_INDEX}/${CI_NODE_TOTAL} checks: ${SERVICES:-no services}"
 fi
 
 # true if $1 is one of the chosen SERVICES (space/newline separated)
@@ -187,8 +208,12 @@ STEP="pre-commit"
 # another team owns does not fail this run. Set but empty means the team owns
 # no files, so there is nothing to check. Unset -- a plain ci_verify.sh call,
 # with or without an explicit service list, on either platform -- runs
-# pre-commit over the whole repository.
-if [[ -n "${CI_VERIFY_TEAM_FILES+set}" ]]; then
+# pre-commit over the whole repository. pre-commit checks the repository as a
+# whole, not one service, so in a CI job split into shards only the first
+# shard runs it.
+if [[ ${CI_NODE_INDEX:-1} -ne 1 ]]; then
+    RESULTS+=("SKIP  pre-commit (runs in shard 1)")
+elif [[ -n "${CI_VERIFY_TEAM_FILES+set}" ]]; then
     if [[ -z "${CI_VERIFY_TEAM_FILES}" ]]; then
         RESULTS+=("PASS  pre-commit (team-scoped: no files)")
     else

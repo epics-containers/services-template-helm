@@ -8,6 +8,12 @@ jobs:
     runs-on: ubuntu-latest
     # pull requests are a duplicate of a branch push if within the same repo.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    # split the services between 4 jobs that run at once; ci_verify.sh picks
+    # each job's share from CI_NODE_INDEX and CI_NODE_TOTAL below
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v6
@@ -20,5 +26,8 @@ jobs:
           CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           # GitLab CI provides this variable natively; only a push event has it
           CI_COMMIT_BEFORE_SHA: ${{ github.event.before }}
+          # GitLab's 'parallel:' sets these natively
+          CI_NODE_INDEX: ${{ matrix.shard }}
+          CI_NODE_TOTAL: ${{ strategy.job-total }}
         run: |
           bash ci_verify.sh

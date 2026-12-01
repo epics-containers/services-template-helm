@@ -56,7 +56,7 @@ blueapi:
         enabled: true
     {% if auth_enabled %}
     oidc:
-      well_known_url: "https://identity.diamond.ac.uk/realms/dls/.well-known/openid-configuration"
+      issuer: "https://identity.diamond.ac.uk/realms/dls"
       client_id: "blueapiCli"
       client_audience: "account"
       logout_redirect_endpoint: "oauth2/sign_out"

@@ -340,6 +340,8 @@ do
            echo '### end of rendered chart'
         " 2>&1 | tee "${ROOT}/.ci_work/${service_name}.helm.log"
     [[ ${PIPESTATUS[0]} -eq 0 ]]
+    # fail rather than skip the IOC checks if the chart did not come back whole
+    grep -qx '### end of rendered chart' "${ROOT}/.ci_work/${service_name}.helm.log"
     sed -n '/^### rendered chart$/,/^### end of rendered chart$/{//!p}' \
         "${ROOT}/.ci_work/${service_name}.helm.log" \
         > "${ROOT}/.ci_work/${service_name}.rendered.yaml"

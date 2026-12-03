@@ -26,6 +26,6 @@ entities:
   #
   #   - type: REPLACE.WithEntity
   #     P: "{{ ioc_name | upper }}"
-  #     SOMETHING: "{{ env.get('REPLACE_WITH_VARIABLE', '') }}"
+  #     SOMETHING: "{{ env.REPLACE_WITH_VARIABLE }}"
 
   # - todo: Add more entities to make a meaningful IOC

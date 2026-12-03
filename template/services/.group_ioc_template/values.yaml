@@ -24,7 +24,7 @@ ioc-instance:
 # release name, so a folder called ixx-ea-thing deploys ixx-ea-thing-01 and
 # ixx-ea-thing-02 below, each with its own StatefulSet, ConfigMap and PVC.
 # The remaining keys become extra container environment variables for that
-# IOC alone; read them back in config/ioc.yaml with env.get('NAME', '').
+# IOC alone; read them back in config/ioc.yaml with env.NAME.
 #
 # NOTE: the variables reach the container in alphabetical order, so do not
 # rely on k8s $(VAR) references between them.

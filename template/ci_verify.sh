@@ -363,8 +363,11 @@ do
         # process exits, so the container stops with it.
         # The probe looks for any mention of --test in start.sh, however
         # start.sh parses its arguments.
+        # IOC_NAME is set by the ioc-instance helm chart in production; set it
+        # here too so an ioc.yaml using {{ env.IOC_NAME }} renders.
         $docker run --rm --entrypoint bash \
             $selinux_opt \
+            -e IOC_NAME="${service_name}" \
             -v "${service}/config:/epics/ioc/config${vol_z}" \
             "${image}" \
             -c "

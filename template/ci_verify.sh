@@ -313,7 +313,7 @@ do
         continue
     fi
 
-    # The rendered chart is kept in .ci_work for ioc_envs.py below; it is named
+    # The rendered chart is kept in .ci_work for list_iocs.py below; it is named
     # after the service, which is the release name in production.
     echo "Validating helm chart for ${service_name}"
     STEP="helm chart ${service_name}"
@@ -341,25 +341,20 @@ do
         continue
     fi
 
-    # pick_ioc_image.py prints the IOC container image from values.yaml (an
-    # ioc-instance.image at any depth, else the only image in the file), or
-    # exits with an explanatory error if several images are found and none
-    # can be picked out that way.
-    STEP="pick IOC image ${service_name}"
-    image=$("${ROOT}/pick_ioc_image.py" "${service}/values.yaml")
+    # list_iocs.py prints a line per IOC in the rendered chart - one for an
+    # ioc-instance, one per iocs entry for an ioc-group - holding its name, its
+    # image and the -e options for the environment the chart gives it, so that
+    # {{ env.NAME }} in ioc.yaml renders here as it will when deployed.
+    STEP="list IOCs ${service_name}"
+    iocs=$("${ROOT}/list_iocs.py" "${ROOT}/.ci_work/${service_name}.rendered.yaml")
 
-    if [ -n "${image}" ]; then
-        # ioc_envs.py prints a line per IOC in the rendered chart - one for an
-        # ioc-instance, one per iocs entry for an ioc-group - holding its name
-        # and the -e options for the environment the chart gives it, so that
-        # {{ env.NAME }} in ioc.yaml renders here as it will when deployed.
-        STEP="IOC environments ${service_name}"
-        envs=$("${ROOT}/ioc_envs.py" "${ROOT}/.ci_work/${service_name}.rendered.yaml" "${service_name}")
-        mapfile -t envs <<< "${envs}"
+    if [ -n "${iocs}" ]; then
+        mapfile -t iocs <<< "${iocs}"
 
-        for ioc_env in "${envs[@]}"; do
-            eval "ioc_env=(${ioc_env})"
-            ioc_name=${ioc_env[0]}
+        for ioc in "${iocs[@]}"; do
+            eval "ioc=(${ioc})"
+            ioc_name=${ioc[0]}
+            image=${ioc[1]}
             echo "Validating ${ioc_name} with ${image}"
             STEP="IOC config ${ioc_name} (${image})"
 
@@ -378,7 +373,7 @@ do
             # start.sh parses its arguments.
             $docker run --rm --entrypoint bash \
                 $selinux_opt \
-                "${ioc_env[@]:1}" \
+                "${ioc[@]:2}" \
                 -v "${service}/config:/epics/ioc/config${vol_z}" \
                 "${image}" \
                 -c "
@@ -396,7 +391,7 @@ do
             RESULTS+=("PASS  IOC config ${ioc_name}")
         done
     else
-        RESULTS+=("SKIP  IOC config ${service_name} (no IOC image in values.yaml)")
+        RESULTS+=("SKIP  IOC config ${service_name} (no IOC container in the chart)")
     fi
 done
 

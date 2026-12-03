@@ -314,7 +314,11 @@ do
     fi
 
     # The rendered chart is kept in .ci_work for list_iocs.py below; it is named
-    # after the service, which is the release name in production.
+    # after the service, which is the release name in production. kodman copies
+    # volumes into its pod rather than mounting them, so nothing written there
+    # comes back: the chart is printed between two marker lines instead, and
+    # picked out of the output. tee keeps the output in the log, and PIPESTATUS
+    # still fails the step if helm does.
     echo "Validating helm chart for ${service_name}"
     STEP="helm chart ${service_name}"
     $docker run --rm --entrypoint bash \
@@ -327,12 +331,18 @@ do
            helm template $service_name /services/$service_name \\
              --values /services/values.yaml \\
              --values /services/$service_name/values.yaml \\
-             > /services/$service_name.rendered.yaml &&
-           cat /services/$service_name.rendered.yaml &&
+             > /tmp/rendered.yaml &&
            helm lint /services/$service_name --values /services/values.yaml \\
              --values /services/$service_name/values.yaml &&
-           rm -rf /services/$service_name/charts
-        "
+           rm -rf /services/$service_name/charts &&
+           echo '### rendered chart' &&
+           cat /tmp/rendered.yaml &&
+           echo '### end of rendered chart'
+        " 2>&1 | tee "${ROOT}/.ci_work/${service_name}.helm.log"
+    [[ ${PIPESTATUS[0]} -eq 0 ]]
+    sed -n '/^### rendered chart$/,/^### end of rendered chart$/{//!p}' \
+        "${ROOT}/.ci_work/${service_name}.helm.log" \
+        > "${ROOT}/.ci_work/${service_name}.rendered.yaml"
     RESULTS+=("PASS  helm chart ${service_name}")
 
     ### Validate each ioc config ###

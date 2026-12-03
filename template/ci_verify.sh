@@ -363,14 +363,16 @@ do
         # process exits, so the container stops with it.
         # The probe looks for any mention of --test in start.sh, however
         # start.sh parses its arguments.
-        # IOC_NAME is set by the ioc-instance helm chart in production; set it
-        # here too so an ioc.yaml using {{ env.IOC_NAME }} renders.
+        # IOC_NAME is set by the ioc-instance helm chart in production; export
+        # it here too so an ioc.yaml using {{ env.IOC_NAME }} renders. It is set
+        # inside the script because kodman run has no option for environment
+        # variables.
         $docker run --rm --entrypoint bash \
             $selinux_opt \
-            -e IOC_NAME="${service_name}" \
             -v "${service}/config:/epics/ioc/config${vol_z}" \
             "${image}" \
             -c "
+            export IOC_NAME='${service_name}'
             if grep -q -- '--test' /epics/ioc/start.sh; then
                 timeout --kill-after=10s 60s /epics/ioc/start.sh --test
             else

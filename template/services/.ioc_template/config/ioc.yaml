@@ -2,6 +2,7 @@
 
 # Runtime config for this IOC instance (config/ is mounted as the K8s ConfigMap).
 # Add vendored support: ibek pattern add <library>:<pattern>@<tag> services/<instance>
+# env needs ibek >= 4.7.0 in the IOC image
 ioc_name: "{{ env.IOC_NAME }}"
 
 description: REPLACE_WITH_DESCRIPTION

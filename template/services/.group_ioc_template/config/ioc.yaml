@@ -5,6 +5,7 @@
 # per instance, and because ioc-group adds that instance's variables from
 # values.yaml to the container environment.
 # Add vendored support: ibek pattern add <library>:<pattern>@<tag> services/<instance>
+# env needs ibek >= 4.7.0 in the IOC image
 ioc_name: "{{ env.IOC_NAME }}"
 
 description: REPLACE_WITH_DESCRIPTION

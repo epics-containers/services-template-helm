@@ -298,6 +298,9 @@ for svc in $SERVICES; do
   cp -Lr "${ROOT}/services/$svc" "${ROOT}/.ci_work/"
 done
 
+# Two passes: every chart is linted before any IOC image is pulled, so a chart
+# or values error (seconds to find) is not held up behind the IOC launches of
+# the services before it.
 # enable nullglob so * is not taken literally if no services are changed
 shopt -s nullglob
 for service in ${ROOT}/.ci_work/*/  # */ to skip files
@@ -313,11 +316,11 @@ do
         continue
     fi
 
-    # The rendered chart is kept in .ci_work for list_iocs.py below; it is named
-    # after the service, which is the release name in production. kodman copies
-    # volumes into its pod rather than mounting them, so nothing written there
-    # comes back: the chart is printed between two marker lines instead, and
-    # picked out of the output. tee keeps the output in the log, and PIPESTATUS
+    # The rendered chart is kept in .ci_work for list_iocs.py in the IOC pass;
+    # it is named after the service, which is the release name in production.
+    # kodman copies volumes into its pod rather than mounting them, so nothing
+    # written there comes back: the chart is printed between two marker lines
+    # instead, and picked out of the output. tee keeps the output in the log, and PIPESTATUS
     # still fails the step if helm does.
     echo "Validating helm chart for ${service_name}"
     STEP="helm chart ${service_name}"
@@ -346,6 +349,16 @@ do
         "${ROOT}/.ci_work/${service_name}.helm.log" \
         > "${ROOT}/.ci_work/${service_name}.rendered.yaml"
     RESULTS+=("PASS  helm chart ${service_name}")
+done
+
+for service in ${ROOT}/.ci_work/*/
+do
+    service_name=$(basename $service)
+
+    # already reported as SKIP in the helm chart pass
+    if [[ -f "${checks}" ]] && grep -Fxq -- "${service_name}" "${checks}"; then
+        continue
+    fi
 
     ### Validate each ioc config ###
     # Skip if subfolder has no config to validate

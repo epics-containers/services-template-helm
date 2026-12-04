@@ -4,7 +4,9 @@
 # CODEOWNERS' sections), and mark each as 'conflict' (still has copier's
 # '--conflict inline' markers) or 'merged'. Run this once, straight after
 # committing the update, so its description can be pasted into the merge
-# request and each team ticks off its own files.
+# request and each team ticks off its own files. The files the template
+# itself owns (listed in .template_files) come first, as their own group,
+# and only there, even if a CODEOWNERS section also claims one.
 #
 # usage: ./update_checklist.sh <base>
 #   <base>  the ref to diff against -- the branch the update was made from
@@ -30,6 +32,26 @@ if [[ ! -f "${CODEOWNERS}" ]]; then
     echo "ERROR: no CODEOWNERS file in ${ROOT}" >&2
     exit 1
 fi
+
+# the template's own files: one path per line, a trailing '/' for a
+# directory; '#' comments and blank lines skipped. <base>'s copy is read
+# too, so a file the new template version no longer ships still counts.
+TEMPLATE_FILES=()
+while IFS= read -r line; do
+    line="${line%%#*}"
+    line="${line//[[:space:]]/}"
+    [[ -n "${line}" ]] && TEMPLATE_FILES+=("${line}")
+done < <(cat .template_files 2>/dev/null
+         git show "${base}:.template_files" 2>/dev/null)
+
+is_template_file() {
+    local path
+    for path in "${TEMPLATE_FILES[@]}"; do
+        [[ "$1" == "${path}" || ( "${path}" == */ && "$1" == "${path}"* ) ]] &&
+            return 0
+    done
+    return 1
+}
 
 CHANGED=$(git diff --name-only "${base}" -- .)
 if [[ -z "${CHANGED}" ]]; then
@@ -74,18 +96,23 @@ team_for() {
     printf '%s' "${matched}"
 }
 
+TEMPLATE_GROUP="Template's own files (keep the template's version)"
 declare -A BY_TEAM
 UNCLAIMED=()
 while IFS= read -r file; do
-    teams=$(team_for "${file}")
-    if [[ -z "${teams}" ]]; then
-        UNCLAIMED+=("${file}")
-        continue
-    fi
     if [[ -f "${file}" ]] && grep -aq '^<<<<<<<' "${file}"; then
         status="conflict"
     else
         status="merged"
+    fi
+    if is_template_file "${file}"; then
+        BY_TEAM["${TEMPLATE_GROUP}"]+="  ${status}  ${file}"$'\n'
+        continue
+    fi
+    teams=$(team_for "${file}")
+    if [[ -z "${teams}" ]]; then
+        UNCLAIMED+=("${file}")
+        continue
     fi
     # a file can be claimed by more than one section -- record it under each
     while IFS= read -r team; do
@@ -93,16 +120,19 @@ while IFS= read -r file; do
     done <<<"${teams}"
 done <<<"${CHANGED}"
 
-# sorted, one team name per line: a plain $(...) here would word-split a
-# team name that contains a space (e.g. 'Data Acquisition')
+# the template's group first, then the teams sorted, one name per line: a
+# plain $(...) here would word-split a team name that contains a space
+# (e.g. 'Data Acquisition')
 if [[ ${#BY_TEAM[@]} -eq 0 ]]; then
     echo "No team-owned files changed"
 else
     while IFS= read -r team; do
+        [[ -n "${BY_TEAM[${team}]:-}" ]] || continue
         echo "[${team}]"
         printf '%s' "${BY_TEAM[${team}]}" | sort
         echo
-    done < <(printf '%s\n' "${!BY_TEAM[@]}" | sort)
+    done < <(echo "${TEMPLATE_GROUP}"
+             printf '%s\n' "${!BY_TEAM[@]}" | grep -vxF "${TEMPLATE_GROUP}" | sort)
 fi
 
 if [[ ${#UNCLAIMED[@]} -gt 0 ]]; then

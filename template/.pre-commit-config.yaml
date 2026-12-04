@@ -42,8 +42,13 @@ repos:
         language: system
         # surface ibek's soft-skip (base schema 404, exit 0) via /dev/tty so it
         # shows even on a pass; group 2>/dev/null silences the no-tty (CI) case.
+        # GitLab CI sets CI_SERVER_HOST, so ibek trusts that server and fetches
+        # schemas for gitlab.diamond.ac.uk:5050 images; locally nothing does, so
+        # ibek would soft-skip them and pass locally but fail in CI. Unconditional:
+        # a GitHub-hosted repo can still use GitLab-registry images.
         entry: |
           bash -c '
+            export IBEK_GITLAB_HOSTS=${IBEK_GITLAB_HOSTS:-gitlab.diamond.ac.uk}
             rc=0
             for i in $(printf "%s\n" "$@" | cut -d/ -f1-2 | sort -u); do
               [ -f "${i}/config/ioc.yaml" ] || continue

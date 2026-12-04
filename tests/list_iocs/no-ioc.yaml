@@ -1,0 +1,24 @@
+---
+# Source: bl01t-epics-opis/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bl01t-epics-opis
+spec:
+  template:
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27
+          env:
+            - name: NGINX_PORT
+              value: "8080"
+---
+# Source: bl01t-epics-opis/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: bl01t-epics-opis
+spec:
+  ports:
+    - port: 80

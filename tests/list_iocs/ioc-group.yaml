@@ -1,0 +1,277 @@
+---
+# Source: ec-group-service/templates/ioc.yaml
+# Preserve the root of ioc-instance for use in sub contexts
+
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bl01t-ea-cams-01
+  labels:
+    app: bl01t-ea-cams-01
+    location: bl01t
+    domain: bl01t
+    enabled: "true"
+    ioc: "true"
+spec:
+  replicas: 1
+  podManagementPolicy: Parallel  # force rollout from a failing state
+  selector:
+    matchLabels:
+      app: bl01t-ea-cams-01
+  template:
+    metadata:
+      labels:
+        app: bl01t-ea-cams-01
+        location: bl01t
+        domain: bl01t
+        ioc: "true"
+        # re-deploy if the configMap has changed
+        configHash: "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    spec:
+      hostNetwork: true
+      terminationGracePeriodSeconds: 3 # nice to have quick restarts on IOCs
+      volumes:
+        - name: runtime-volume
+          persistentVolumeClaim:
+            claimName: bl01t-runtime-claim
+        - name: opis-volume
+          persistentVolumeClaim:
+            claimName: bl01t-opi-claim
+        - name: autosave-volume
+          persistentVolumeClaim:
+            claimName: bl01t-autosave-claim
+        
+      containers:
+      - name: bl01t-ea-cams-01
+        image: ghcr.io/epics-containers/ioc-adaravis-runtime:2025.5.1
+        imagePullPolicy: IfNotPresent
+        command:
+          - bash
+          - -c
+        args:
+          - /epics/ioc/start.sh
+        
+        
+        
+        
+        readinessProbe:
+          exec:
+            command:
+              - /bin/bash
+              - /epics/ioc/liveness.sh
+          initialDelaySeconds: 20
+          periodSeconds: 30
+          timeoutSeconds: 5
+        
+        
+        livenessProbe:
+          exec:
+            command:
+              - /bin/bash
+              - /epics/ioc/liveness.sh
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          timeoutSeconds: 5
+        
+        
+        lifecycle:
+          preStop:
+            exec:
+              command:
+                - /bin/bash
+                - /epics/ioc/stop.sh
+        volumeMounts:
+          - name: runtime-volume
+            mountPath: /epics/runtime
+            subPath: "bl01t-ea-cams-01"
+          - name: opis-volume
+            mountPath: /epics/opi
+            subPath: "bl01t-ea-cams-01"
+          - name: autosave-volume
+            mountPath: /autosave
+            subPath: "bl01t-ea-cams-01"
+        stdin: true
+        tty: true
+        securityContext:
+          allowPrivilegeEscalation: false
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 64Mi
+        env:
+          - name: ARGOCD_SOURCE_REPO
+            value: 
+          - name: ARGOCD_SOURCE_Path
+            value: 
+          - name: IOCSH_PS1
+            value: "bl01t-ea-cams-01 > "
+          - name: IOC_NAME
+            value: "bl01t-ea-cams-01"
+          - name: IOC_PREFIX
+            value: "bl01t-ea-cams-01"
+          - name: IOC_LOCATION
+            value: "bl01t"
+          - name: IOC_DOMAIN
+            value: "bl01t"
+          - name: HOME
+            value: /tmp
+          - name: TERM
+            value: xterm-256color
+          - name: CAMERA_IP
+            value: "172.23.0.1"
+          - name: NAME
+            value: "01"
+
+       
+
+---
+# Source: ec-group-service/templates/ioc.yaml
+# Preserve the root of ioc-instance for use in sub contexts
+
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bl01t-ea-cams-02
+  labels:
+    app: bl01t-ea-cams-02
+    location: bl01t
+    domain: bl01t
+    enabled: "true"
+    ioc: "true"
+spec:
+  replicas: 1
+  podManagementPolicy: Parallel  # force rollout from a failing state
+  selector:
+    matchLabels:
+      app: bl01t-ea-cams-02
+  template:
+    metadata:
+      labels:
+        app: bl01t-ea-cams-02
+        location: bl01t
+        domain: bl01t
+        ioc: "true"
+        # re-deploy if the configMap has changed
+        configHash: "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    spec:
+      hostNetwork: true
+      terminationGracePeriodSeconds: 3 # nice to have quick restarts on IOCs
+      volumes:
+        - name: runtime-volume
+          persistentVolumeClaim:
+            claimName: bl01t-runtime-claim
+        - name: opis-volume
+          persistentVolumeClaim:
+            claimName: bl01t-opi-claim
+        - name: autosave-volume
+          persistentVolumeClaim:
+            claimName: bl01t-autosave-claim
+        
+      containers:
+      - name: bl01t-ea-cams-02
+        image: ghcr.io/epics-containers/ioc-adaravis-runtime:2025.5.1
+        imagePullPolicy: IfNotPresent
+        command:
+          - bash
+          - -c
+        args:
+          - /epics/ioc/start.sh
+        
+        
+        
+        
+        readinessProbe:
+          exec:
+            command:
+              - /bin/bash
+              - /epics/ioc/liveness.sh
+          initialDelaySeconds: 20
+          periodSeconds: 30
+          timeoutSeconds: 5
+        
+        
+        livenessProbe:
+          exec:
+            command:
+              - /bin/bash
+              - /epics/ioc/liveness.sh
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          timeoutSeconds: 5
+        
+        
+        lifecycle:
+          preStop:
+            exec:
+              command:
+                - /bin/bash
+                - /epics/ioc/stop.sh
+        volumeMounts:
+          - name: runtime-volume
+            mountPath: /epics/runtime
+            subPath: "bl01t-ea-cams-02"
+          - name: opis-volume
+            mountPath: /epics/opi
+            subPath: "bl01t-ea-cams-02"
+          - name: autosave-volume
+            mountPath: /autosave
+            subPath: "bl01t-ea-cams-02"
+        stdin: true
+        tty: true
+        securityContext:
+          allowPrivilegeEscalation: false
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 64Mi
+        env:
+          - name: ARGOCD_SOURCE_REPO
+            value: 
+          - name: ARGOCD_SOURCE_Path
+            value: 
+          - name: IOCSH_PS1
+            value: "bl01t-ea-cams-02 > "
+          - name: IOC_NAME
+            value: "bl01t-ea-cams-02"
+          - name: IOC_PREFIX
+            value: "bl01t-ea-cams-02"
+          - name: IOC_LOCATION
+            value: "bl01t"
+          - name: IOC_DOMAIN
+            value: "bl01t"
+          - name: HOME
+            value: /tmp
+          - name: TERM
+            value: xterm-256color
+          - name: CAMERA_IP
+            value: "172.23.0.2"
+          - name: NAME
+            value: "02"
+
+       
+
+---
+# Source: ec-group-service/templates/ioc.yaml
+# when not using hostNetwork, create a service with a cluster-assigned IP
+# TODO - we could introduce this service to hostNetwork IOCs too: for review.  
+
+---
+# Source: ec-group-service/templates/ioc.yaml
+# This IOC has no data volume    
+
+---
+# Source: ec-group-service/templates/ioc.yaml
+# when not using hostNetwork, create a service with a cluster-assigned IP
+# TODO - we could introduce this service to hostNetwork IOCs too: for review.  
+
+---
+# Source: ec-group-service/templates/ioc.yaml
+# This IOC has no data volume

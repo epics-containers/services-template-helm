@@ -108,7 +108,7 @@ else
         # mean (e.g. the ibek pin in requirements.txt, or ci_verify.sh's own
         # checks). A change to any of these is treated the same as a manual
         # full run.
-        SHARED_FILES='^(\.helm-shared/|services/values\.yaml$|ci_verify\.sh$|\.gitlab-ci\.yml$|\.github/workflows/|\.pre-commit-config\.yaml$|requirements\.txt$|\.copier-answers\.yml$)'
+        SHARED_FILES='^(\.helm-shared/|services/values\.yaml$|ci_verify\.sh$|list_iocs\.py$|\.gitlab-ci\.yml$|\.github/workflows/|\.pre-commit-config\.yaml$|requirements\.txt$|\.copier-answers\.yml$)'
         if echo "${CHANGED}" | grep -qE "${SHARED_FILES}"; then
             echo "Shared file changed since ${REF} (${DIFF_BASE}): checking all services"
             SCOPE="all services (shared file changed since ${REF} (${DIFF_BASE:0:8}))"
@@ -313,6 +313,12 @@ do
         continue
     fi
 
+    # The rendered chart is kept in .ci_work for list_iocs.py below; it is named
+    # after the service, which is the release name in production. kodman copies
+    # volumes into its pod rather than mounting them, so nothing written there
+    # comes back: the chart is printed between two marker lines instead, and
+    # picked out of the output. tee keeps the output in the log, and PIPESTATUS
+    # still fails the step if helm does.
     echo "Validating helm chart for ${service_name}"
     STEP="helm chart ${service_name}"
     $docker run --rm --entrypoint bash \
@@ -322,12 +328,23 @@ do
         alpine/helm:3.14.3 \
         -c "
            helm dependency update /services/$service_name &&
-           helm template /services/$service_name --values /services/values.yaml \\
-             --values /services/$service_name/values.yaml &&
+           helm template $service_name /services/$service_name \\
+             --values /services/values.yaml \\
+             --values /services/$service_name/values.yaml \\
+             > /tmp/rendered.yaml &&
            helm lint /services/$service_name --values /services/values.yaml \\
              --values /services/$service_name/values.yaml &&
-           rm -rf /services/$service_name/charts
-        "
+           rm -rf /services/$service_name/charts &&
+           echo '### rendered chart' &&
+           cat /tmp/rendered.yaml &&
+           echo '### end of rendered chart'
+        " 2>&1 | tee "${ROOT}/.ci_work/${service_name}.helm.log"
+    [[ ${PIPESTATUS[0]} -eq 0 ]]
+    # fail rather than skip the IOC checks if the chart did not come back whole
+    grep -qx '### end of rendered chart' "${ROOT}/.ci_work/${service_name}.helm.log"
+    sed -n '/^### rendered chart$/,/^### end of rendered chart$/{//!p}' \
+        "${ROOT}/.ci_work/${service_name}.helm.log" \
+        > "${ROOT}/.ci_work/${service_name}.rendered.yaml"
     RESULTS+=("PASS  helm chart ${service_name}")
 
     ### Validate each ioc config ###
@@ -336,55 +353,57 @@ do
         continue
     fi
 
-    # pick_ioc_image.py prints the IOC container image from values.yaml (an
-    # ioc-instance.image at any depth, else the only image in the file), or
-    # exits with an explanatory error if several images are found and none
-    # can be picked out that way.
-    STEP="pick IOC image ${service_name}"
-    image=$("${ROOT}/pick_ioc_image.py" "${service}/values.yaml")
+    # list_iocs.py prints a line per IOC in the rendered chart - one for an
+    # ioc-instance, one per iocs entry for an ioc-group - holding its name, its
+    # image and the -e options for the environment the chart gives it, so that
+    # {{ env.NAME }} in ioc.yaml renders here as it will when deployed.
+    STEP="list IOCs ${service_name}"
+    iocs=$("${ROOT}/list_iocs.py" "${ROOT}/.ci_work/${service_name}.rendered.yaml")
 
-    if [ -n "${image}" ]; then
-        echo "Validating ${service} with ${image}"
-        STEP="IOC config ${service_name} (${image})"
+    if [ -n "${iocs}" ]; then
+        mapfile -t iocs <<< "${iocs}"
 
-        runtime=/tmp/ioc-runtime/$(basename ${service})
-        mkdir -p ${runtime}
+        for ioc in "${iocs[@]}"; do
+            eval "ioc=(${ioc})"
+            ioc_name=${ioc[0]}
+            image=${ioc[1]}
+            echo "Validating ${ioc_name} with ${image}"
+            STEP="IOC config ${ioc_name} (${image})"
 
-        # Prefer start.sh --test (generates all runtime assets - st.cmd, db,
-        # pvi - exactly as in production, but skips hardware connections and
-        # the IOC binary launch).
-        # For released images without this test feature, fall back to a plain
-        # 'ibek runtime generate2' which only renders the config and
-        # never touches start.sh or the IOC binary.
-        # Either way, the validation runs under 'timeout' inside the container,
-        # so a start.sh that blocks (e.g. 'ibek ioc do-wait' with an unreachable
-        # IP) fails fast instead of hanging the job. The timeout does not
-        # include the image pull, and when it fires the container's main
-        # process exits, so the container stops with it.
-        # The probe looks for any mention of --test in start.sh, however
-        # start.sh parses its arguments.
-        # IOC_NAME is set by the ioc-instance helm chart in production; set it
-        # here too so an ioc.yaml using {{ env.IOC_NAME }} renders.
-        $docker run --rm --entrypoint bash \
-            $selinux_opt \
-            -e IOC_NAME="${service_name}" \
-            -v "${service}/config:/epics/ioc/config${vol_z}" \
-            "${image}" \
-            -c "
-            if grep -q -- '--test' /epics/ioc/start.sh; then
-                timeout --kill-after=10s 60s /epics/ioc/start.sh --test
-            else
-                echo 'start.sh has no --test support; falling back to ibek runtime generate2'
-                # avoid issues with auto-gen genicam pvi files on the fallback
-                # path (ioc-adaravis only) -- start.sh --test handles this itself
-                sed -i s/AutoADGenICam/ADGenICam/ /epics/ioc/config/ioc.yaml
-                timeout --kill-after=10s 60s ibek runtime generate2 /epics/ioc/config
-            fi &&
-            cat /epics/runtime/st.cmd
-            "
-        RESULTS+=("PASS  IOC config ${service_name}")
+            # Prefer start.sh --test (generates all runtime assets - st.cmd, db,
+            # pvi - exactly as in production, but skips hardware connections and
+            # the IOC binary launch).
+            # For released images without this test feature, fall back to a plain
+            # 'ibek runtime generate2' which only renders the config and
+            # never touches start.sh or the IOC binary.
+            # Either way, the validation runs under 'timeout' inside the container,
+            # so a start.sh that blocks (e.g. 'ibek ioc do-wait' with an unreachable
+            # IP) fails fast instead of hanging the job. The timeout does not
+            # include the image pull, and when it fires the container's main
+            # process exits, so the container stops with it.
+            # The probe looks for any mention of --test in start.sh, however
+            # start.sh parses its arguments.
+            $docker run --rm --entrypoint bash \
+                $selinux_opt \
+                "${ioc[@]:2}" \
+                -v "${service}/config:/epics/ioc/config${vol_z}" \
+                "${image}" \
+                -c "
+                if grep -q -- '--test' /epics/ioc/start.sh; then
+                    timeout --kill-after=10s 60s /epics/ioc/start.sh --test
+                else
+                    echo 'start.sh has no --test support; falling back to ibek runtime generate2'
+                    # avoid issues with auto-gen genicam pvi files on the fallback
+                    # path (ioc-adaravis only) -- start.sh --test handles this itself
+                    sed -i s/AutoADGenICam/ADGenICam/ /epics/ioc/config/ioc.yaml
+                    timeout --kill-after=10s 60s ibek runtime generate2 /epics/ioc/config
+                fi &&
+                cat /epics/runtime/st.cmd
+                "
+            RESULTS+=("PASS  IOC config ${ioc_name}")
+        done
     else
-        RESULTS+=("SKIP  IOC config ${service_name} (no IOC image in values.yaml)")
+        RESULTS+=("SKIP  IOC config ${service_name} (no IOC container in the chart)")
     fi
 done
 

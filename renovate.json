@@ -18,7 +18,6 @@
         "actions/checkout"
       ],
       "matchManagers": [
-        "gitlab-actions",
         "github-actions"
       ],
       "enabled": false

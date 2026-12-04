@@ -39,3 +39,19 @@ if bash ci_verify.sh > broken.log 2>&1; then
     exit 1
 fi
 grep -q "FAIL  shared chart links" broken.log
+
+# update_checklist.sh lists the template's own files (.template_files) as
+# their own first group, and a service under its CODEOWNERS team
+git checkout --quiet -- .
+echo "# changed" >> ci_verify.sh
+echo "# changed" >> "$(ls -d services/*-epics-pvcs)/values.yaml"
+git -c user.name=ci -c user.email=ci@example.com commit --quiet -am "fake update"
+./update_checklist.sh HEAD~1 > checklist.log
+cat checklist.log
+head -1 checklist.log | grep -qxF "[Template's own files (keep the template's version)]"
+sed -n 2p checklist.log | grep -qx "  merged  ci_verify.sh"
+grep -qx "  merged  services/.*-epics-pvcs/values.yaml" checklist.log
+if grep -q "Not in any CODEOWNERS" checklist.log; then
+    echo "update_checklist.sh reported a file as in no CODEOWNERS section" >&2
+    exit 1
+fi

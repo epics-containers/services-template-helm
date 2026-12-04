@@ -102,12 +102,13 @@ else
         # every service's chart depends on) and services/values.yaml (the values
         # every service's helm template/lint is rendered with) are not any one
         # service's own files. Neither are the files the template itself owns
-        # -- shutdown.md's "Resolve each team's files" section lists these as
-        # "The template's own files"; keep this pattern in step with that
-        # list -- since a template update changes what every service's checks
-        # mean (e.g. the ibek pin in requirements.txt, or ci_verify.sh's own
-        # checks). A change to any of these is treated the same as a manual
-        # full run.
+        # -- listed in .template_files; keep this pattern in step with that
+        # list (it need not cover ci_verify_team.py, update_checklist.sh,
+        # .template_files or the services/.*_template/ starters, which no
+        # check here uses) -- since a template
+        # update changes what every service's checks mean (e.g. the ibek pin
+        # in requirements.txt, or ci_verify.sh's own checks). A change to any
+        # of these is treated the same as a manual full run.
         SHARED_FILES='^(\.helm-shared/|services/values\.yaml$|ci_verify\.sh$|list_iocs\.py$|\.gitlab-ci\.yml$|\.github/workflows/|\.pre-commit-config\.yaml$|requirements\.txt$|\.copier-answers\.yml$)'
         if echo "${CHANGED}" | grep -qE "${SHARED_FILES}"; then
             echo "Shared file changed since ${REF} (${DIFF_BASE}): checking all services"

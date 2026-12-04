@@ -1,0 +1,30 @@
+# The files services-template-helm owns in this repo: on a 'copier update',
+# keep the template's version of each (copier's "after updating" side of
+# any conflict). update_checklist.sh lists these under "Template's own
+# files". One path per line, relative to the repo root; a trailing '/'
+# covers a directory and everything under it.
+#
+# Kept up to date by 'copier update' -- do not edit it here: change it in
+# services-template-helm.
+.template_files
+{{ _copier_conf.answers_file }}
+.helm-shared/
+.pre-commit-config.yaml
+ci_verify.sh
+ci_verify_team.py
+list_iocs.py
+requirements.txt
+services/.fastcs_ioc_template/
+services/.group_ioc_template/
+services/.ioc_template/
+services/.legacy_ioc_template/
+update_checklist.sh
+{% if git_platform == 'github.com' -%}
+.github/workflows/verify.yml
+{% else -%}
+.gitlab-ci.yml
+{% endif -%}
+
+# no longer shipped: listed so the update that deletes it reports it here
+# (update_checklist.sh also reads the list from before the update)
+pick_ioc_image.py

@@ -322,7 +322,9 @@ do
     # kodman copies volumes into its pod rather than mounting them, so nothing
     # written there comes back: the chart is printed between two marker lines
     # instead, and picked out of the output. tee keeps the output in the log, and PIPESTATUS
-    # still fails the step if helm does.
+    # still fails the step if helm does. stderr is not piped to tee: kodman logs
+    # its progress there line by line while the chart on stdout is
+    # block-buffered, so it would land mid-chart.
     echo "Validating helm chart for ${service_name}"
     STEP="helm chart ${service_name}"
     $docker run --rm --entrypoint bash \
@@ -342,7 +344,7 @@ do
            echo '### rendered chart' &&
            cat /tmp/rendered.yaml &&
            echo '### end of rendered chart'
-        " 2>&1 | tee "${ROOT}/.ci_work/${service_name}.helm.log"
+        " | tee "${ROOT}/.ci_work/${service_name}.helm.log"
     [[ ${PIPESTATUS[0]} -eq 0 ]]
     # fail rather than skip the IOC checks if the chart did not come back whole
     grep -qx '### end of rendered chart' "${ROOT}/.ci_work/${service_name}.helm.log"

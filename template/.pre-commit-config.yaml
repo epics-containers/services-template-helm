@@ -26,7 +26,7 @@ repos:
         entry: |
           bash -c "
             if [[ -f synoptic/techui-support/techui-support.yaml ]]; then
-              uvx --constraints .services/requirements.txt techui-builder build synoptic/techui.yaml &&
+              uvx --constraints requirements.txt techui-builder build synoptic/techui.yaml &&
               sed -i 's|https://xxx-opis/|../|g' synoptic/*.bob
             fi"
         files: ^synoptic/
@@ -52,7 +52,7 @@ repos:
             rc=0
             for i in $(printf "%s\n" "$@" | cut -d/ -f1-2 | sort -u); do
               [ -f "${i}/config/ioc.yaml" ] || continue
-              out=$(uvx --python 3.13 --from ibek --constraints .services/requirements.txt ibek pattern schema "${i}" 2>&1) || rc=1
+              out=$(uvx --python 3.13 --from ibek --constraints requirements.txt ibek pattern schema "${i}" 2>&1) || rc=1
               printf "%s\n" "${out}"
               { printf "%s\n" "${out}" | grep -i "skipping schema" > /dev/tty; } 2>/dev/null || true
             done
@@ -76,7 +76,7 @@ repos:
             rc=0
             for i in $(printf "%s\n" "$@" | cut -d/ -f1-2 | sort -u); do
               [ -f "${i}/runtime-lock.yaml" ] || continue
-              uvx --python 3.13 --from ibek --constraints .services/requirements.txt ibek pattern check "${i}" || rc=1
+              uvx --python 3.13 --from ibek --constraints requirements.txt ibek pattern check "${i}" || rc=1
             done
             exit "${rc}"' ibek-pattern-check
         files: ^services/

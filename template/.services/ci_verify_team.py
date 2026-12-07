@@ -6,7 +6,7 @@
 """Run ci_verify.py on the services a team owns, from its CODEOWNERS section.
 
 CODEOWNERS sections are the team -> paths map for this repo (see
-CODEOWNERS in .github/ or .gitlab/): '[Controls]', '[Data Acquisition]' and
+'CODEOWNERS' in the repo root): '[Controls]', '[Data Acquisition]' and
 '[Tech UI]' -- '# [Controls]' etc. on GitHub, where section headers are
 comments rather than CODEOWNERS syntax.
 This reads the section for the given team, matches it against services/*,
@@ -22,7 +22,7 @@ runs.
 
 Self-contained via a uv shebang and PEP 723 inline dependencies: no venv or
 requirements.txt change needed to run it. update_checklist.py imports
-sections() and find_codeowners() from here.
+sections() from here.
 """
 
 import os
@@ -37,14 +37,6 @@ ALIASES = {"controls": "controls", "daq": "data acquisition", "techui": "tech ui
 # [Name], ^[Name], [Name][2], each optionally followed by owners; '# ' may
 # lead on GitHub, where section headers are comments (GitHub has no sections)
 SECTION = re.compile(r"^(?:#\s*)?\^?\[([^\]]+)\]")
-
-
-def find_codeowners(root: Path) -> Path:
-    """CODEOWNERS is in .github/ on GitHub and .gitlab/ on GitLab."""
-    for folder in (".github", ".gitlab"):
-        if (root / folder / "CODEOWNERS").exists():
-            return root / folder / "CODEOWNERS"
-    sys.exit(f"no CODEOWNERS file in {root}/.github or {root}/.gitlab")
 
 
 def sections(codeowners: Path) -> dict[str, list[str]]:
@@ -74,7 +66,9 @@ def main() -> None:
     # this script lives in <repo>/.services/
     here = Path(__file__).resolve().parent
     root = here.parent
-    codeowners = find_codeowners(root)
+    codeowners = root / "CODEOWNERS"
+    if not codeowners.exists():
+        sys.exit(f"no {codeowners} file")
 
     # section names are matched whatever their case
     all_sections: dict[str, list[str]] = {}
@@ -95,7 +89,7 @@ def main() -> None:
     )
 
     def owned(patterns: list[str]) -> set[str]:
-        spec = pathspec.PathSpec.from_lines("gitwildmatch", patterns)
+        spec = pathspec.PathSpec.from_lines("gitignore", patterns)
         return {s for s in services if spec.match_file(f"services/{s}/")}
 
     claimed = set().union(*(owned(p) for p in all_sections.values()))
@@ -110,7 +104,7 @@ def main() -> None:
         tracked = subprocess.run(
             ["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True
         ).stdout.splitlines()
-        spec = pathspec.PathSpec.from_lines("gitwildmatch", all_sections[team])
+        spec = pathspec.PathSpec.from_lines("gitignore", all_sections[team])
         team_files = sorted(f for f in tracked if spec.match_file(f))
         env = os.environ.copy()
         env["CI_VERIFY_TEAM_FILES"] = "\n".join(team_files)

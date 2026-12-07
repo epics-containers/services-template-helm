@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 import pathspec
-from ci_verify_team import find_codeowners, sections
+from ci_verify_team import sections
 
 # this script lives in <repo>/.services/
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,8 +81,8 @@ def checklist(base: str) -> str:
 
     own_files = template_files(base)
     teams = {
-        name: pathspec.PathSpec.from_lines("gitwildmatch", patterns)
-        for name, patterns in sections(find_codeowners(ROOT)).items()
+        name: pathspec.PathSpec.from_lines("gitignore", patterns)
+        for name, patterns in sections(ROOT / "CODEOWNERS").items()
     }
     groups: dict[str, list[str]] = {}
     unclaimed = []

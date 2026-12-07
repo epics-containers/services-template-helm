@@ -46,10 +46,8 @@ def commit(repo, message):
 
 
 def test_sections_read_github_comment_headers(tmp_path):
-    write(tmp_path, ".github/CODEOWNERS", CODEOWNERS)
-    codeowners = ci_verify_team.find_codeowners(tmp_path)
-    assert codeowners == tmp_path / ".github" / "CODEOWNERS"
-    assert ci_verify_team.sections(codeowners) == {
+    write(tmp_path, "CODEOWNERS", CODEOWNERS)
+    assert ci_verify_team.sections(tmp_path / "CODEOWNERS") == {
         "Controls": ["/services/bl01t-*/", "/services/values.yaml"],
         "Tech UI": ["/services/bl01t-synoptic/", "/synoptic/"],
     }
@@ -58,7 +56,7 @@ def test_sections_read_github_comment_headers(tmp_path):
 def test_checklist(tmp_path, monkeypatch):
     repo = tmp_path
     git(repo, "init", "-q")
-    write(repo, ".gitlab/CODEOWNERS", CODEOWNERS.replace("# [", "["))
+    write(repo, "CODEOWNERS", CODEOWNERS.replace("# [", "["))
     write(repo, ".services/template_files", TEMPLATE_FILES)
     for path in [
         ".services/ci_verify.py",
@@ -99,7 +97,7 @@ def test_checklist(tmp_path, monkeypatch):
 
 def test_checklist_no_changes(tmp_path, monkeypatch):
     git(tmp_path, "init", "-q")
-    write(tmp_path, ".gitlab/CODEOWNERS", CODEOWNERS)
+    write(tmp_path, "CODEOWNERS", CODEOWNERS)
     write(tmp_path, ".services/template_files", TEMPLATE_FILES)
     commit(tmp_path, "only")
     monkeypatch.setattr(update_checklist, "ROOT", tmp_path)

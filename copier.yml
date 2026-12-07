@@ -10,28 +10,9 @@ _subdirectory: "template"
 _preserve_symlinks: true
 
 # Generated once, then owned by the repo: 'copier update' never overwrites a
-# path here that already exists on disk.
+# path here that already exists on disk. CODEOWNERS lives in the repo root.
 _skip_if_exists:
-  - ".github/CODEOWNERS"
-  - ".gitlab/CODEOWNERS"
-
-# The release after 5.14.1 moved these files out of the repo root ("5.14.2"
-# stands for whatever that release is numbered). 'copier update' deletes a
-# file the template stopped shipping even if the repo edited it, and writes
-# the template's fresh copy at the new path, so the repo's edits would be
-# lost. After the update, this copies the repo's own version (from HEAD, the
-# commit being updated) over the fresh copy. Their template content did not
-# change in the move, so nothing of the template's is lost either.
-# Migrations need 'copier update --trust', for this one update only.
-_migrations:
-  - version: "5.14.2"
-    when: "{{ _stage == 'after' }}"
-    command: |
-      restore() { if git cat-file -e "HEAD:$1" 2>/dev/null; then git show "HEAD:$1" > "$2"; fi; }
-      restore .ci_skip_checks .services/ci_skip_checks
-      restore environment.sh .services/environment.sh
-      restore CODEOWNERS {{ '.github' if git_platform == 'github.com' else '.gitlab' }}/CODEOWNERS
-      restore renovate.json {{ '.github' if git_platform == 'github.com' else '.gitlab' }}/renovate.json
+  - "CODEOWNERS"
 
 domain:
   type: str

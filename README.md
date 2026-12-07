@@ -32,11 +32,6 @@ cd into the project you wish to update and execute the following:
 copier update .
 ```
 
-The first `copier update` to the release that moved the generated repo's root
-files into `.services/`, `.github/` and `.gitlab/` needs `copier update --trust`:
-a migration in `copier.yml` carries the repo's own edits to the moved files
-across.
-
 ## Testing the template
 
 `tests/test_template.sh tests/answers/<name>.yml` renders the template from

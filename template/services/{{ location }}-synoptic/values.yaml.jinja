@@ -46,8 +46,8 @@ ioc-instance:
           rm -rf /epics/opi/*
           cp -r /tmp/synoptic-git/synoptic/* /epics/opi
           cd /opis/{{ location }}-synoptic
-          uvx --constraints /tmp/synoptic-git/.services/requirements.txt techui-builder generate-jsonmap index.bob --output /epics/opi
-          uvx --constraints /tmp/synoptic-git/.services/requirements.txt techui-builder status techui.yaml --output /epics/opi
+          uvx --constraints /tmp/synoptic-git/requirements.txt techui-builder generate-jsonmap index.bob --output /epics/opi
+          uvx --constraints /tmp/synoptic-git/requirements.txt techui-builder status techui.yaml --output /epics/opi
 
   # no liveness probe: the image's liveness.sh checks the devIocStats
   # <prefix>:UPTIME PV, which this IOC does not load. The image's default

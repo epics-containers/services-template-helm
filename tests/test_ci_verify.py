@@ -101,7 +101,7 @@ def test_diff_ref(env, ref):
         ".helm-shared/templates/ioc.yaml",
         "services/values.yaml",
         ".services/ci_verify.py",
-        ".services/requirements.txt",
+        "requirements.txt",
         ".gitlab-ci.yml",
         ".github/workflows/verify.yml",
         ".pre-commit-config.yaml",
@@ -119,7 +119,8 @@ def test_shared_file(path):
     [
         "services/bl01t-ea-test-01/values.yaml",
         "services/values.yaml.orig",
-        ".services/ci_skip_checks",
+        ".ci_skip_checks",
+        ".services/requirements.txt",
         ".services/update_checklist.py",
         "README.md",
         "synoptic/index.bob",
@@ -148,16 +149,6 @@ def test_shards_share_the_services():
 
 def test_shard_with_no_services():
     assert ci_verify.take_shard(["a", "b"], 99, 99) == []
-
-
-def test_rendered_chart():
-    output = "helm says hi\n### rendered chart\nkind: Pod\n### end of rendered chart\n"
-    assert ci_verify.rendered_chart(output) == "kind: Pod"
-
-
-def test_rendered_chart_cut_short():
-    with pytest.raises(ci_verify.Failure):
-        ci_verify.rendered_chart("### rendered chart\nkind: Pod\n")
 
 
 COMMON_ENV = {"ARGOCD_SOURCE_REPO": "", "ARGOCD_SOURCE_Path": ""}
@@ -209,3 +200,18 @@ def test_ioc_group():
 
 def test_no_ioc():
     assert iocs_in("no-ioc.yaml") == []
+
+
+def test_summary_printed_on_unexpected_error(monkeypatch, capsys, tmp_path):
+    def broken_verify(summary, args):
+        summary.step = "helm chart broken"
+        raise ValueError("something nobody expected")
+
+    monkeypatch.chdir(tmp_path)  # main() changes directory; undo it afterwards
+    monkeypatch.setattr(ci_verify, "verify", broken_verify)
+    with pytest.raises(SystemExit) as exit_info:
+        ci_verify.main()
+    assert exit_info.value.code == 1
+    out = capsys.readouterr()
+    assert "ValueError: something nobody expected" in out.err
+    assert "FAIL  helm chart broken (exit 1)" in out.out

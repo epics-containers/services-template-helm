@@ -11,9 +11,9 @@
 .pre-commit-config.yaml
 .services/ci_verify.py
 .services/ci_verify_team.py
-.services/requirements.txt
 .services/template_files
 .services/update_checklist.py
+requirements.txt
 services/.fastcs_ioc_template/
 services/.group_ioc_template/
 services/.ioc_template/
@@ -26,15 +26,10 @@ services/.legacy_ioc_template/
 
 # no longer shipped: listed so the update that deletes it reports it here
 # (update_checklist.py also reads the list from before the update). The
-# root files below moved into .services/, .github/ or .gitlab/.
-.ci_skip_checks
+# root files below moved into .services/ or were folded into ci_verify.py.
 .template_files
-CODEOWNERS
 ci_verify.sh
 ci_verify_team.py
-environment.sh
 list_iocs.py
 pick_ioc_image.py
-renovate.json
-requirements.txt
 update_checklist.sh

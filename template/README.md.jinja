@@ -22,20 +22,18 @@ uvx pre-commit run --all-files
 
 ## Working in this repo
 
-The template's tools and support files live in `.services/`:
-
-- `source .services/environment.sh` sets up your shell (the `ec` command and,
+- `source environment.sh` sets up your shell (the `ec` command and,
   at DLS, the Kubernetes cluster) for these IOCs and services.
 - `.services/ci_verify.py [service ...]` runs the CI checks locally: pre-commit,
   `ibek pattern check`, helm lint of each chart, and each IOC's config in its
   own image. With no arguments it checks every service. It needs `uv`, and
   docker or podman.
 - `.services/ci_verify_team.py controls|daq|techui` runs the same checks on the
-  services one team owns, from its section of CODEOWNERS (in {% if git_platform == 'github.com' %}`.github/`{% else %}`.gitlab/`{% endif %}).
-- `.services/ci_skip_checks` lists services, one per line, for the checks to skip.
+  services one team owns, from its section of `CODEOWNERS`.
+- `.ci_skip_checks` lists services, one per line, for the checks to skip.
 - `.services/update_checklist.py <base>` groups the files a `copier update`
   changed by owning team, for the update's merge requests.
-- `.services/requirements.txt` pins the ibek and techui-builder versions that
+- `requirements.txt` pins the ibek and techui-builder versions that
   CI and the pre-commit hooks use.
 
 ## Vendoring runtime support

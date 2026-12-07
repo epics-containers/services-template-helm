@@ -31,8 +31,8 @@ jobs:
       - name: Render and verify
         run: bash tests/test_template.sh tests/answers/${{ matrix.answers }}.yml
 
-  list-iocs:
-    # unit test for template/list_iocs.py against rendered helm output
+  unit-tests:
+    # pytest unit tests for the generated repo's .services/ scripts
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
@@ -42,5 +42,5 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.3
 
-      - name: Test list_iocs.py
-        run: bash tests/test_list_iocs.sh
+      - name: Run the unit tests
+        run: uvx --with pyyaml --with pathspec pytest tests

@@ -3,15 +3,15 @@
 # requires-python = ">=3.11"
 # dependencies = ["pathspec>=0.12"]
 # ///
-"""Run ci_verify.sh on the services a team owns, from its CODEOWNERS section.
+"""Run ci_verify.py on the services a team owns, from its CODEOWNERS section.
 
 CODEOWNERS sections are the team -> paths map for this repo (see
 'CODEOWNERS' in the repo root): '[Controls]', '[Data Acquisition]' and
 '[Tech UI]' -- '# [Controls]' etc. on GitHub, where section headers are
 comments rather than CODEOWNERS syntax.
 This reads the section for the given team, matches it against services/*,
-and runs ci_verify.sh with just that list, so a team's CI -- or a developer
-working locally -- checks only the services it owns. ci_verify.sh's
+and runs ci_verify.py with just that list, so a team's CI -- or a developer
+working locally -- checks only the services it owns. ci_verify.py's
 per-service checks (the runtime-lock.yaml pattern check and the helm chart
 lint/template loop) are scoped by that service list; its pre-commit step is
 scoped separately, by CI_VERIFY_TEAM_FILES below, to every tracked file the
@@ -21,7 +21,8 @@ directory. A file more than one section claims is scoped into each of their
 runs.
 
 Self-contained via a uv shebang and PEP 723 inline dependencies: no venv or
-requirements.txt change needed to run it.
+requirements.txt change needed to run it. update_checklist.py imports
+sections() from here.
 """
 
 import os
@@ -39,6 +40,7 @@ SECTION = re.compile(r"^(?:#\s*)?\^?\[([^\]]+)\]")
 
 
 def sections(codeowners: Path) -> dict[str, list[str]]:
+    """Each section's name, as written, and its path patterns."""
     result: dict[str, list[str]] = {}
     current = None
     for line in codeowners.read_text().splitlines():
@@ -46,7 +48,7 @@ def sections(codeowners: Path) -> dict[str, list[str]]:
         if not line:
             continue
         if match := SECTION.match(line):
-            current = match.group(1).strip().lower()
+            current = match.group(1).strip()
             result.setdefault(current, [])
         elif line.startswith("#"):
             continue
@@ -61,12 +63,17 @@ def main() -> None:
     args = [a for a in args if a != "--dry-run"]
     if len(args) != 1 or args[0] not in ALIASES:
         sys.exit(f"usage: {sys.argv[0]} {'|'.join(ALIASES)} [--dry-run]")
-    root = Path(__file__).resolve().parent
+    # this script lives in <repo>/.services/
+    here = Path(__file__).resolve().parent
+    root = here.parent
     codeowners = root / "CODEOWNERS"
     if not codeowners.exists():
         sys.exit(f"no {codeowners} file")
 
-    all_sections = sections(codeowners)
+    # section names are matched whatever their case
+    all_sections: dict[str, list[str]] = {}
+    for name, patterns in sections(codeowners).items():
+        all_sections.setdefault(name.lower(), []).extend(patterns)
     team = ALIASES[args[0]]
     if team not in all_sections:
         sys.exit(
@@ -82,7 +89,7 @@ def main() -> None:
     )
 
     def owned(patterns: list[str]) -> set[str]:
-        spec = pathspec.PathSpec.from_lines("gitwildmatch", patterns)
+        spec = pathspec.PathSpec.from_lines("gitignore", patterns)
         return {s for s in services if spec.match_file(f"services/{s}/")}
 
     claimed = set().union(*(owned(p) for p in all_sections.values()))
@@ -92,16 +99,16 @@ def main() -> None:
     mine = sorted(owned(all_sections[team]))
     if not mine:
         sys.exit(f"no service matches the [{team}] section")
-    print(f"[{team}]: {' '.join(mine)}")
+    print(f"[{team}]: {' '.join(mine)}", flush=True)
     if not dry_run:
         tracked = subprocess.run(
             ["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True
         ).stdout.splitlines()
-        spec = pathspec.PathSpec.from_lines("gitwildmatch", all_sections[team])
+        spec = pathspec.PathSpec.from_lines("gitignore", all_sections[team])
         team_files = sorted(f for f in tracked if spec.match_file(f))
         env = os.environ.copy()
         env["CI_VERIFY_TEAM_FILES"] = "\n".join(team_files)
-        sys.exit(subprocess.call([str(root / "ci_verify.sh"), *mine], env=env))
+        sys.exit(subprocess.call([str(here / "ci_verify.py"), *mine], env=env))
 
 
 if __name__ == "__main__":

@@ -7,3 +7,5 @@ venv*
 **/charts
 **/*copy
 .ci_work
+# update_checklist.py imports ci_verify_team.py
+__pycache__

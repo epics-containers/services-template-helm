@@ -411,6 +411,7 @@ def check_helm_chart(docker: str, options: list[str], vol: str, service: str) ->
     result = run(cmd, check=False, stdout=subprocess.PIPE, text=True)
     print(result.stdout, end="")
     if result.returncode != 0:
+        # raised by hand, not by check=True, so the output above is printed first
         raise subprocess.CalledProcessError(result.returncode, cmd)
     lines = result.stdout.splitlines()
     # fail rather than skip the IOC checks if the chart did not come back whole
@@ -586,7 +587,7 @@ def main():
         exit_code = 1
     except subprocess.CalledProcessError as error:
         exit_code = error.returncode
-    except Exception:  # noqa: BLE001
+    except Exception:
         # anything unexpected: show where, and still print the summary
         traceback.print_exc()
         exit_code = 1

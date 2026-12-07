@@ -1,5 +1,6 @@
 """Unit tests for the pure logic in template/.services/ci_verify.py."""
 
+import subprocess
 from pathlib import Path
 
 import ci_verify
@@ -215,3 +216,23 @@ def test_summary_printed_on_unexpected_error(monkeypatch, capsys, tmp_path):
     out = capsys.readouterr()
     assert "ValueError: something nobody expected" in out.err
     assert "FAIL  helm chart broken (exit 1)" in out.out
+
+
+HELM_STUB = str(Path(__file__).parent / "helm_stub.sh")
+
+
+def test_helm_chart_keeps_stderr_out_of_the_chart():
+    chart = ci_verify.check_helm_chart(HELM_STUB, [], "", "svc")
+    assert chart == "kind: Pod\nmetadata: {name: test}"
+
+
+def test_helm_chart_fails_when_helm_fails(monkeypatch):
+    monkeypatch.setenv("HELM_STUB", "fail")
+    with pytest.raises(subprocess.CalledProcessError):
+        ci_verify.check_helm_chart(HELM_STUB, [], "", "svc")
+
+
+def test_helm_chart_fails_when_cut_short(monkeypatch):
+    monkeypatch.setenv("HELM_STUB", "cut")
+    with pytest.raises(ci_verify.Failure):
+        ci_verify.check_helm_chart(HELM_STUB, [], "", "svc")

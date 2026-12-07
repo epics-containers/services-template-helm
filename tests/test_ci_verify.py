@@ -221,15 +221,31 @@ def test_summary_printed_on_unexpected_error(monkeypatch, capsys, tmp_path):
 HELM_STUB = str(Path(__file__).parent / "helm_stub.sh")
 
 
-def test_helm_chart_keeps_stderr_out_of_the_chart():
+def test_helm_chart_quiet_on_success(capfd):
+    chart = ci_verify.check_helm_chart(HELM_STUB, [], "", "svc")
+    # stderr stays out of the chart, and nothing the container printed shows
+    assert chart == "kind: Pod\nmetadata: {name: test}"
+    out, err = capfd.readouterr()
+    assert "kind: Pod" not in out
+    assert "progress message" not in out + err
+
+
+def test_helm_chart_verbose_streams_its_output(monkeypatch, capfd):
+    monkeypatch.setattr(ci_verify, "VERBOSE", True)
     chart = ci_verify.check_helm_chart(HELM_STUB, [], "", "svc")
     assert chart == "kind: Pod\nmetadata: {name: test}"
+    out, err = capfd.readouterr()
+    assert "kind: Pod" in out
+    assert "progress message" in err
 
 
-def test_helm_chart_fails_when_helm_fails(monkeypatch):
+def test_helm_chart_failure_shows_its_output(monkeypatch, capfd):
     monkeypatch.setenv("HELM_STUB", "fail")
     with pytest.raises(subprocess.CalledProcessError):
         ci_verify.check_helm_chart(HELM_STUB, [], "", "svc")
+    out, err = capfd.readouterr()
+    assert "kind: Pod" in out
+    assert "progress message" in err
 
 
 def test_helm_chart_fails_when_cut_short(monkeypatch):

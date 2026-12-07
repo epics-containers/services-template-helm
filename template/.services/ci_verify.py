@@ -5,7 +5,10 @@
 # ///
 """CI to verify that every service in this repo has a valid configuration.
 
-usage: .services/ci_verify.py [service ...]
+usage: .services/ci_verify.py [-v|--verbose] [service ...]
+
+The container checks show their output only when they fail; -v (or
+CI_VERIFY_VERBOSE=1) shows it all as it comes, to see where a step hangs.
 
 The checks run in this order, and the run stops at the first failure:
   1. choose the services to check, and this CI shard's share of them
@@ -40,6 +43,9 @@ CI_WORK = ROOT / ".ci_work"
 SKIP_LIST = ROOT / ".ci_skip_checks"
 
 HELM_IMAGE = "alpine/helm:3.14.3"
+
+# set from -v/--verbose or CI_VERIFY_VERBOSE=1 in main()
+VERBOSE = False
 
 # Files that are not any one service's own, so a change to one of them means
 # every service is checked, the same as a manual full run:
@@ -100,6 +106,35 @@ def run(cmd: list[str], check=True, **kwargs) -> subprocess.CompletedProcess:
         return subprocess.run(cmd, check=check, **kwargs)
     except FileNotFoundError:
         raise Failure(f"ERROR: {cmd[0]} is not installed") from None
+
+
+def run_container(cmd: list[str]) -> str:
+    """Run a check in a container, and return what it printed to stdout.
+
+    Its output is shown only if it fails, so a passing run stays short; with
+    --verbose it is all shown as it comes. stdout and stderr are always kept
+    apart: kodman logs its progress to stderr line by line while a chart on
+    stdout is block-buffered, so mixed together its messages would land
+    mid-chart.
+    """
+    if not VERBOSE:
+        result = run(cmd, check=False, capture_output=True, text=True)
+        if result.returncode != 0:
+            print(result.stdout, end="")
+            print(result.stderr, end="", file=sys.stderr)
+            raise subprocess.CalledProcessError(result.returncode, cmd)
+        return result.stdout
+    # verbose: print stdout line by line as it comes, keeping a copy; stderr
+    # goes straight to the terminal
+    print("+ " + shlex.join(cmd))
+    output = []
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True) as process:
+        for line in process.stdout or []:
+            print(line, end="")
+            output.append(line)
+    if process.returncode != 0:
+        raise subprocess.CalledProcessError(process.returncode, cmd)
+    return "".join(output)
 
 
 def read_skip_list() -> set[str]:
@@ -399,10 +434,7 @@ echo '### end of rendered chart'
 def check_helm_chart(docker: str, options: list[str], vol: str, service: str) -> str:
     """Template and lint a service's chart, and return the rendered chart.
 
-    The release is named after the service, as it is in production. Only
-    stdout is captured (and printed, to keep it in the log): kodman logs its
-    progress to stderr line by line while the chart on stdout is
-    block-buffered, so captured together its messages would land mid-chart.
+    The release is named after the service, as it is in production.
     """
     cmd = [
         docker, "run", "--rm", "--entrypoint", "bash", *options,
@@ -411,12 +443,7 @@ def check_helm_chart(docker: str, options: list[str], vol: str, service: str) ->
         HELM_IMAGE,
         "-c", HELM_SCRIPT.format(name=service),
     ]  # fmt: skip
-    result = run(cmd, check=False, stdout=subprocess.PIPE, text=True)
-    print(result.stdout, end="")
-    if result.returncode != 0:
-        # raised by hand, not by check=True, so the output above is printed first
-        raise subprocess.CalledProcessError(result.returncode, cmd)
-    lines = result.stdout.splitlines()
+    lines = run_container(cmd).splitlines()
     # fail rather than skip the IOC checks if the chart did not come back whole
     if "### end of rendered chart" not in lines:
         raise Failure("ERROR: the rendered chart did not come back whole")
@@ -481,7 +508,7 @@ def check_ioc_config(docker, options, vol, service, image, env):
     env_options = []
     for name, value in env.items():
         env_options += ["-e", f"{name}={value}"]
-    run([
+    run_container([
         docker, "run", "--rm", "--entrypoint", "bash", *options, *env_options,
         "-v", f"{CI_WORK / service / 'config'}:/epics/ioc/config{vol}",
         image,
@@ -577,6 +604,14 @@ def verify(summary: Summary, args: list[str]):
 
 
 def main():
+    global VERBOSE
+    args = sys.argv[1:]
+    VERBOSE = (
+        os.environ.get("CI_VERIFY_VERBOSE") == "1"
+        or "-v" in args
+        or "--verbose" in args
+    )
+    args = [arg for arg in args if arg not in ("-v", "--verbose")]
     # print each line as it comes, so this script's output and that of the
     # commands it runs appear in order in a CI log
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
@@ -584,7 +619,7 @@ def main():
     summary = Summary()
     exit_code = 0
     try:
-        verify(summary, sys.argv[1:])
+        verify(summary, args)
     except Failure as error:
         print(error, file=sys.stderr)
         exit_code = 1

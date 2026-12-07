@@ -24,10 +24,12 @@ uvx pre-commit run --all-files
 
 - `source environment.sh` sets up your shell (the `ec` command and,
   at DLS, the Kubernetes cluster) for these IOCs and services.
-- `.services/ci_verify.py [service ...]` runs the CI checks locally: pre-commit,
-  `ibek pattern check`, helm lint of each chart, and each IOC's config in its
-  own image. With no arguments it checks every service. It needs `uv`, and
-  docker or podman.
+- `.services/ci_verify.py [-v] [service ...]` runs the CI checks locally:
+  pre-commit, `ibek pattern check`, helm lint of each chart, and each IOC's
+  config in its own image. With no services it checks every service. The
+  container checks show their output only when they fail; `-v` (or
+  `CI_VERIFY_VERBOSE=1`) shows it all as it comes. It needs `uv`, and docker
+  or podman.
 - `.services/ci_verify_team.py controls|daq|techui` runs the same checks on the
   services one team owns, from its section of `CODEOWNERS`.
 - `.ci_skip_checks` lists services, one per line, for the checks to skip.

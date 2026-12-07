@@ -32,13 +32,21 @@ cd into the project you wish to update and execute the following:
 copier update .
 ```
 
+The first `copier update` to the release that moved the generated repo's root
+files into `.services/`, `.github/` and `.gitlab/` needs `copier update --trust`:
+a migration in `copier.yml` carries the repo's own edits to the moved files
+across.
+
 ## Testing the template
 
 `tests/test_template.sh tests/answers/<name>.yml` renders the template from
 this checkout with one answers file from `tests/answers/`, then runs the
-generated repo's own `ci_verify.sh` (pre-commit plus helm lint/template of each
-service). It needs `uv`, and docker or podman for the helm step. The
-`Test template` GitHub workflow runs it for every answers file.
+generated repo's own `.services/ci_verify.py` (pre-commit plus helm
+lint/template of each service). It needs `uv`, and docker or podman for the
+helm step. The `Test template` GitHub workflow runs it for every answers file.
+
+`uvx --with pyyaml --with pathspec pytest tests` runs the unit
+tests of the generated repo's Python scripts.
 
 # To tag a new version of the services repo
 ```

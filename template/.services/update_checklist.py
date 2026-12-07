@@ -73,9 +73,10 @@ def status(file: str) -> str:
 
 def checklist(base: str) -> str:
     # --no-renames: a moved file is listed at both its old and new paths
-    changed = git(
-        "diff", "--name-only", "--no-renames", base, "--", "."
-    ).stdout.splitlines()
+    diff = git("diff", "--name-only", "--no-renames", base, "--", ".")
+    if diff.returncode != 0:
+        sys.exit(diff.stderr.strip())
+    changed = diff.stdout.splitlines()
     if not changed:
         return f"No files changed since {base}\n"
 

@@ -174,8 +174,11 @@ def changed_files(ref: str) -> tuple[str, list[str]]:
     if merge_base.returncode != 0:
         return "", []
     base = merge_base.stdout.strip()
+    # --no-renames: a moved file is listed at both its old and new paths
     diff = run(
-        ["git", "diff", "--name-only", base, "HEAD"], capture_output=True, text=True
+        ["git", "diff", "--name-only", "--no-renames", base, "HEAD"],
+        capture_output=True,
+        text=True,
     )
     return base, diff.stdout.splitlines()
 

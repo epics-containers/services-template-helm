@@ -587,7 +587,7 @@ def main():
         exit_code = 1
     except subprocess.CalledProcessError as error:
         exit_code = error.returncode
-    except Exception:
+    except Exception:  # noqa: BLE001
         # anything unexpected: show where, and still print the summary
         traceback.print_exc()
         exit_code = 1

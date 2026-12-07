@@ -96,12 +96,13 @@ class Summary:
         print("===========================================================")
 
 
-def run(cmd: list[str], check=True, **kwargs) -> subprocess.CompletedProcess:
-    """Print a command, as 'set -x' would, then run it.
+def run(cmd: list[str], check=True, echo=True, **kwargs) -> subprocess.CompletedProcess:
+    """Print a command, as 'set -x' would (unless echo=False), then run it.
 
     It fails the run if the command fails, unless check=False.
     """
-    print("+ " + shlex.join(cmd))
+    if echo:
+        print("+ " + shlex.join(cmd))
     try:
         return subprocess.run(cmd, check=check, **kwargs)
     except FileNotFoundError:
@@ -111,8 +112,9 @@ def run(cmd: list[str], check=True, **kwargs) -> subprocess.CompletedProcess:
 def run_container(cmd: list[str], required_line: str | None = None) -> str:
     """Run a check in a container, and return what it printed to stdout.
 
-    Its output is shown only if it fails, so a passing run stays short; with
-    --verbose it is all shown as it comes. stdout and stderr are always kept
+    The command (a long shell script for helm) and its output are shown only
+    if it fails, so a passing run stays short; with --verbose they are all
+    shown as they come. stdout and stderr are always kept
     apart: kodman logs its progress to stderr line by line while a chart on
     stdout is block-buffered, so mixed together its messages would land
     mid-chart. If required_line is given and stdout lacks it, the step fails
@@ -129,11 +131,12 @@ def run_container(cmd: list[str], required_line: str | None = None) -> str:
                 output.append(line)
         returncode, stdout, stderr = process.returncode, "".join(output), ""
     else:
-        result = run(cmd, check=False, capture_output=True, text=True)
+        result = run(cmd, check=False, echo=False, capture_output=True, text=True)
         returncode, stdout, stderr = result.returncode, result.stdout, result.stderr
 
     missing = required_line is not None and required_line not in stdout.splitlines()
     if (returncode != 0 or missing) and not VERBOSE:
+        print("+ " + shlex.join(cmd))
         print(stdout, end="")
         print(stderr, end="", file=sys.stderr)
     if returncode != 0:

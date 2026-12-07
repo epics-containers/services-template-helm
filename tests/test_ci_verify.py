@@ -228,6 +228,7 @@ def test_helm_chart_quiet_on_success(capfd):
     out, err = capfd.readouterr()
     assert "kind: Pod" not in out
     assert "progress message" not in out + err
+    assert "+ " not in out
 
 
 def test_helm_chart_verbose_streams_its_output(monkeypatch, capfd):
@@ -244,6 +245,7 @@ def test_helm_chart_failure_shows_its_output(monkeypatch, capfd):
     with pytest.raises(subprocess.CalledProcessError):
         ci_verify.check_helm_chart(HELM_STUB, [], "", "svc")
     out, err = capfd.readouterr()
+    assert f"+ {HELM_STUB} run" in out
     assert "kind: Pod" in out
     assert "progress message" in err
 

@@ -248,7 +248,10 @@ def test_helm_chart_failure_shows_its_output(monkeypatch, capfd):
     assert "progress message" in err
 
 
-def test_helm_chart_fails_when_cut_short(monkeypatch):
+def test_helm_chart_fails_when_cut_short(monkeypatch, capfd):
     monkeypatch.setenv("HELM_STUB", "cut")
     with pytest.raises(ci_verify.Failure):
         ci_verify.check_helm_chart(HELM_STUB, [], "", "svc")
+    out, err = capfd.readouterr()
+    assert "kind: Pod" in out
+    assert "progress message" in err

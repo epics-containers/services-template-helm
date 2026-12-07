@@ -108,33 +108,41 @@ def run(cmd: list[str], check=True, **kwargs) -> subprocess.CompletedProcess:
         raise Failure(f"ERROR: {cmd[0]} is not installed") from None
 
 
-def run_container(cmd: list[str]) -> str:
+def run_container(cmd: list[str], required_line: str | None = None) -> str:
     """Run a check in a container, and return what it printed to stdout.
 
     Its output is shown only if it fails, so a passing run stays short; with
     --verbose it is all shown as it comes. stdout and stderr are always kept
     apart: kodman logs its progress to stderr line by line while a chart on
     stdout is block-buffered, so mixed together its messages would land
-    mid-chart.
+    mid-chart. If required_line is given and stdout lacks it, the step fails
+    too: kodman can lose the end of the output and still exit 0.
     """
-    if not VERBOSE:
+    if VERBOSE:
+        # print stdout line by line as it comes, keeping a copy; stderr goes
+        # straight to the terminal
+        print("+ " + shlex.join(cmd))
+        output = []
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True) as process:
+            for line in process.stdout or []:
+                print(line, end="")
+                output.append(line)
+        returncode, stdout, stderr = process.returncode, "".join(output), ""
+    else:
         result = run(cmd, check=False, capture_output=True, text=True)
-        if result.returncode != 0:
-            print(result.stdout, end="")
-            print(result.stderr, end="", file=sys.stderr)
-            raise subprocess.CalledProcessError(result.returncode, cmd)
-        return result.stdout
-    # verbose: print stdout line by line as it comes, keeping a copy; stderr
-    # goes straight to the terminal
-    print("+ " + shlex.join(cmd))
-    output = []
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True) as process:
-        for line in process.stdout or []:
-            print(line, end="")
-            output.append(line)
-    if process.returncode != 0:
-        raise subprocess.CalledProcessError(process.returncode, cmd)
-    return "".join(output)
+        returncode, stdout, stderr = result.returncode, result.stdout, result.stderr
+
+    missing = required_line is not None and required_line not in stdout.splitlines()
+    if (returncode != 0 or missing) and not VERBOSE:
+        print(stdout, end="")
+        print(stderr, end="", file=sys.stderr)
+    if returncode != 0:
+        raise subprocess.CalledProcessError(returncode, cmd)
+    if missing:
+        raise Failure(
+            f"ERROR: the output has no '{required_line}' line: it was cut short"
+        )
+    return stdout
 
 
 def read_skip_list() -> set[str]:
@@ -443,10 +451,8 @@ def check_helm_chart(docker: str, options: list[str], vol: str, service: str) ->
         HELM_IMAGE,
         "-c", HELM_SCRIPT.format(name=service),
     ]  # fmt: skip
-    lines = run_container(cmd).splitlines()
     # fail rather than skip the IOC checks if the chart did not come back whole
-    if "### end of rendered chart" not in lines:
-        raise Failure("ERROR: the rendered chart did not come back whole")
+    lines = run_container(cmd, required_line="### end of rendered chart").splitlines()
     start = lines.index("### rendered chart") + 1
     end = lines.index("### end of rendered chart")
     return "\n".join(lines[start:end])

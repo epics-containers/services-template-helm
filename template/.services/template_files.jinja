@@ -33,3 +33,7 @@ ci_verify_team.py
 list_iocs.py
 pick_ioc_image.py
 update_checklist.sh
+{% if git_platform != 'github.com' -%}
+# a DLS repo's environment.sh gave way to 'module load ec/{{ domain }}'
+environment.sh
+{% endif -%}

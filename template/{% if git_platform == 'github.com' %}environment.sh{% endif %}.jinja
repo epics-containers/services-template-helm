@@ -17,11 +17,7 @@ export EC_CLI_BACKEND="K8S"
 # the namespace to use for kubernetes deployments
 export EC_TARGET={{ cluster_namespace }}
 # the git repo for this project
-{% if git_platform == 'gitlab.diamond.ac.uk' -%}
-export EC_SERVICES_REPO=https://{{ git_platform }}/controls/containers/{{ dls_technical_area }}/{{ domain }}-services
-{% else -%}
 export EC_SERVICES_REPO=https://{{ git_platform }}/{{ github_org }}/{{ domain }}-services
-{% endif -%}
 # declare your centralised log server Web UI
 export EC_LOG_URL="{{ logging_url }}"
 

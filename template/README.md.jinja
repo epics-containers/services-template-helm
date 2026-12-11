@@ -22,8 +22,15 @@ uvx pre-commit run --all-files
 
 ## Working in this repo
 
+{% if git_platform == 'github.com' -%}
 - `source environment.sh` sets up your shell (the `ec` command and,
   at DLS, the Kubernetes cluster) for these IOCs and services.
+{% else -%}
+- `module load ec/{{ domain }}` sets up your shell (the `ec` command and
+  the Kubernetes cluster and namespace) for these IOCs and services. It does
+  not set `EC_LOG_URL` or turn on shell completion for `ec`, `helm` and
+  `kubectl`.
+{% endif -%}
 - `.services/ci_verify.py [-v] [service ...]` runs the CI checks locally:
   pre-commit, `ibek pattern check`, helm lint of each chart, and each IOC's
   config in its own image. With no services it checks every service. The

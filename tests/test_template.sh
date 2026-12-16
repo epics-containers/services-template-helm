@@ -15,6 +15,10 @@ uvx copier copy --defaults --vcs-ref HEAD \
     --data-file "${answers}" "${template}" "${out}"
 
 cd "${out}"
+
+[[ "$(git config --file .gitmodules submodule.synoptic/techui-support.url)" == \
+    "https://github.com/DiamondLightSource/techui-support.git" ]]
+
 git init --quiet
 git add --all
 git -c user.name=ci -c user.email=ci@example.com commit --quiet -m "rendered from template"
